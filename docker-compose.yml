@@ -1,0 +1,100 @@
+version: "3.9"
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    environment:
+      PING: 1
+      VERSION: 1
+      INFO: 1
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      POST: 1
+      DELETE: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [hyperspace-control]
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-data:/root/.ollama
+    ports:
+      - "11434:11434"
+    networks: [hyperspace-runtime]
+    restart: unless-stopped
+
+  node:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.node
+    environment:
+      HYPERSPACE_NODE_ID: demo-node-1
+      HYPERSPACE_NODE_NAME: demo-node-1
+      HYPERSPACE_PUBLIC_BASE_URL: http://localhost:8080
+      HYPERSPACE_DOCKER_BASE_URL: http://socket-proxy:2375
+      HYPERSPACE_OLLAMA_BASE_URL: http://ollama:11434
+      HYPERSPACE_DEFAULT_MODEL: qwen2.5-coder:7b-q4_K_M
+      HYPERSPACE_DEFAULT_WORKER_IMAGE: hyperspace-agent-worker:latest
+      HYPERSPACE_API_KEY: demo-key
+      HYPERSPACE_STATE_DIR: /data
+      HYPERSPACE_AGENT_NETWORK: hyperspace-runtime
+      HYPERSPACE_WORKER_IDLE_TTL_SECONDS: 300
+      HYPERSPACE_TASK_RETRY_LIMIT: 2
+      HYPERSPACE_TASK_TIMEOUT_SECONDS: 180
+      HYPERSPACE_TASK_LEASE_SECONDS: 60
+      HYPERSPACE_DREAM_IDLE_SECONDS: 120
+      HYPERSPACE_DREAM_MIN_COMPLETED_TASKS: 3
+      HYPERSPACE_VALIDATION_THRESHOLD: 0.62
+      HYPERSPACE_QUARANTINE_THRESHOLD: 0.35
+    volumes:
+      - node-data:/data
+    ports:
+      - "8080:8080"
+    depends_on:
+      - socket-proxy
+      - ollama
+      - worker-image
+    networks:
+      - hyperspace-control
+      - hyperspace-runtime
+    restart: unless-stopped
+
+  worker-image:
+    build:
+      context: .
+      dockerfile: node/Dockerfile.worker
+    image: hyperspace-agent-worker:latest
+    command: ["python", "-c", "print('worker image ready')"]
+    networks: [hyperspace-runtime]
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    environment:
+      WEBUI_AUTH: "False"
+      ENABLE_OPENAI_API: "True"
+      ENABLE_OLLAMA_API: "False"
+      OPENAI_API_BASE_URLS: http://node:8080/v1
+      OPENAI_API_KEYS: demo-key
+    volumes:
+      - open-webui-data:/app/backend/data
+    ports:
+      - "3000:8080"
+    depends_on:
+      - node
+    networks:
+      - hyperspace-control
+      - hyperspace-runtime
+    restart: unless-stopped
+
+networks:
+  hyperspace-control:
+    driver: bridge
+  hyperspace-runtime:
+    driver: bridge
+
+volumes:
+  ollama-data:
+  node-data:
+  open-webui-data:

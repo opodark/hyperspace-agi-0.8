@@ -1,0 +1,4 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix='HYPERSPACE_', extra='ignore')
+    node_id: str='demo-node'; node_name: str='demo-node'; public_base_url: str='http://localhost:8080'; docker_base_url: str='http://socket-proxy:2375'; ollama_base_url: str='http://ollama:11434'; default_model: str='qwen2.5-coder:7b-q4_K_M'; default_worker_image: str='hyperspace-agent-worker:latest'; api_key: str='demo-key'; state_dir: str='/data'; agent_network: str='hyperspace-runtime'; worker_idle_ttl_seconds: int=300; task_retry_limit: int=2; task_timeout_seconds: int=180; task_lease_seconds: int=60; dream_idle_seconds: int=120; dream_min_completed_tasks: int=3; validation_threshold: float=0.62; quarantine_threshold: float=0.35
